@@ -209,10 +209,10 @@ public class NotBeService extends VpnService {
     @Override
     public void onCreate( ) {
         Intent intent = new Intent(INTENT_DOZE_ALARM);
-        mDozeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_MUTABLE);
+        mDozeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
 
         intent = new Intent(INTENT_FREEZE_ALARM);
-        mFreezeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_MUTABLE);
+        mFreezeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
 
         mAlarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
 
@@ -240,7 +240,7 @@ public class NotBeService extends VpnService {
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(INTENT_FREEZE_ALARM);
         filter.addAction(INTENT_DOZE_ALARM);
-        registerReceiver(mWalleyeMonitor, filter);
+        registerReceiver(mWalleyeMonitor, filter, RECEIVER_EXPORTED);
     }
 
     @Override

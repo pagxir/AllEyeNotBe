@@ -17,10 +17,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WallEyeNotBe"
         tools:targetApi="31">
-        <service
-            android:name=".NotBeService"
-            android:enabled="true"
-            android:exported="true"></service>
+
+        <service android:name=".NotBeService"
+            android:enabled="true" android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".MainActivity"

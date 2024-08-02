@@ -1,5 +1,8 @@
 package net.cachefiles.walleye.ui.home;
 
+import android.net.VpnService;
+import android.content.Intent;
+import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -8,6 +11,11 @@ import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
+
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -22,7 +30,7 @@ public class HomeFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
         HomeViewModel homeViewModel =
-                new ViewModelProvider(this).get(HomeViewModel.class);
+                new ViewModelProvider(getActivity()).get(HomeViewModel.class);
 
         binding = FragmentHomeBinding.inflate(inflater, container, false);
         View root = binding.getRoot();
@@ -33,10 +41,32 @@ public class HomeFragment extends Fragment {
             switchView.setText(state? "On": "Off");
         });
 
+        final ActivityResultCallback<ActivityResult> callback = new ActivityResultCallback<ActivityResult>() {
+            @Override
+            public void onActivityResult(ActivityResult result) {
+                if (result.getResultCode() == Activity.RESULT_OK) {
+                    // Intent data = result.getData();
+                    homeViewModel.setState(true);
+                } else {
+                    homeViewModel.setState(false);
+                }
+            }
+        };
+
+		ActivityResultLauncher<Intent> mActivityResultLauncher = registerForActivityResult(
+				new ActivityResultContracts.StartActivityForResult(), callback);
+
         switchView.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
                 Log.d("HomeFragment", "state " + b);
+                Intent permissionIntent = VpnService.prepare(getActivity());
+
+                if (permissionIntent != null) {
+                    mActivityResultLauncher.launch(permissionIntent);
+                    return;
+                }
+
                 homeViewModel.setState(b);
             }
         });

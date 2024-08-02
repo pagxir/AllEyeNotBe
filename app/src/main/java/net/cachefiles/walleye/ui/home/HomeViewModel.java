@@ -9,7 +9,7 @@ public class HomeViewModel extends ViewModel {
 
     public HomeViewModel() {
         mState = new MutableLiveData<>();
-        mState.setValue(true);
+        mState.setValue(false);
     }
 
     public LiveData<Boolean> getState() {

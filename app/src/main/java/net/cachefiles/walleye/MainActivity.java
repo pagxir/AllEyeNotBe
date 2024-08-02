@@ -1,5 +1,6 @@
 package net.cachefiles.walleye;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -61,16 +62,16 @@ public class MainActivity extends AppCompatActivity {
 
         final Intent intent = new Intent();
         intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
+        intent.putExtra("SERVER", serverURI);
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
 
         HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);
-        model.getState().observe(this, uiState -> {
 
-            intent.removeExtra("TEARDOWN");
+        model.getState().observe(this, uiState -> {
 
             if (uiState) {
                 intent.putExtra("ESTABLISH", true);
-                intent.putExtra("SERVER", serverURI);
+                intent.removeExtra("TEARDOWN");
             } else {
                 intent.removeExtra("ESTABLISH");
                 intent.putExtra("TEARDOWN", true);

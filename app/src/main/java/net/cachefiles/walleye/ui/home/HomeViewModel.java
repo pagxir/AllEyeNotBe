@@ -5,25 +5,18 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 public class HomeViewModel extends ViewModel {
-
-    private final MutableLiveData<String> mText;
-    private boolean mState = false;
+    private final MutableLiveData<Boolean> mState;
 
     public HomeViewModel() {
-        mText = new MutableLiveData<>();
-        mText.setValue("This is home fragment");
+        mState = new MutableLiveData<>();
+        mState.setValue(true);
     }
 
-    public LiveData<String> getText() {
-        return mText;
+    public LiveData<Boolean> getState() {
+        return mState;
     }
 
     public void setState(boolean state) {
-        mState = state;
-        mText.setValue(state? "On": "Off");
-    }
-
-    public boolean isState() {
-        return mState;
+        mState.setValue(state);
     }
 }

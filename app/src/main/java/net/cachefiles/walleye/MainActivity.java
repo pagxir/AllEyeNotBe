@@ -11,17 +11,20 @@ import android.util.Log;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 
 import net.cachefiles.walleye.databinding.ActivityMainBinding;
+import net.cachefiles.walleye.ui.home.HomeViewModel;
 
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
     final static String LOG_TAG = "WalleyeUI";
+    final static String serverURI = "udp://one.cachefiles.net:8080";
 
     private ServiceConnection mConnection = new ServiceConnection() {
         INotBeAidlInterface mAidl = null;
@@ -56,10 +59,25 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
-        Intent intent = new Intent();
+        final Intent intent = new Intent();
         intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.WalleyeNotbeService");
-
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+
+        HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);
+        model.getState().observe(this, uiState -> {
+
+            intent.removeExtra("TEARDOWN");
+
+            if (uiState) {
+                intent.putExtra("ESTABLISH", true);
+                intent.putExtra("SERVER", serverURI);
+            } else {
+                intent.removeExtra("ESTABLISH");
+                intent.putExtra("TEARDOWN", true);
+            }
+
+            startService(intent);
+        });
     }
 
 }

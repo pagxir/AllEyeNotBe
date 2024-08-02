@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.net.VpnService;
@@ -166,42 +167,6 @@ public class NotBeService extends VpnService {
                 synchronized (NotBeService.this) {
                     NotBeService.this.notify();
                 }
-            } else if (action.equals(ConnectivityManager.CONNECTIVITY_ACTION)) {
-                Log.d(LOG_TAG, "wait network notify");
-
-
-                for (Network network: mManager.getAllNetworks()) {
-                    NetworkInfo networkInfo = mManager.getNetworkInfo(network);
-
-                    if (!networkInfo.isConnected()) {
-                        continue;
-                    }
-
-                    LinkProperties linkProperties = mManager.getLinkProperties(network);
-                    if ("tun0".equals(linkProperties.getInterfaceName())) {
-                        continue;
-                    }
-
-                    List<InetAddress> servers = linkProperties.getDnsServers();
-                    if (servers == null) {
-                        continue;
-                    }
-
-                    for (InetAddress server: servers) {
-                        if (server instanceof Inet4Address) {
-                            System.setProperty("DNS_SHELL", server.getHostAddress());
-                            NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
-                        }
-                    }
-                }
-
-                synchronized (mDataStallThread) {
-                    mDataStallThread.notify();
-                }
-
-                synchronized(NotBeService.this) {
-                    NotBeService.this.notify();
-                }
             }
         }
     };
@@ -232,9 +197,55 @@ public class NotBeService extends VpnService {
         mQuited = false;
         mThread.start();
 
+        final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                super.onAvailable(network);
+                Log.d(LOG_TAG, "NetworkStateCallback.onAvailable");
+
+                LinkProperties linkProperties = mManager.getLinkProperties(network);
+                if ("tun0".equals(linkProperties.getInterfaceName())) {
+                    return;
+                }
+
+                List<InetAddress> servers = linkProperties.getDnsServers();
+                if (servers == null) {
+                    return;
+                }
+
+                for (InetAddress server : servers) {
+                    if (server instanceof Inet4Address) {
+                        System.setProperty("DNS_SHELL", server.getHostAddress());
+                        NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
+                    }
+                }
+
+                synchronized (mDataStallThread) {
+                    mDataStallThread.notify();
+                }
+
+                synchronized(NotBeService.this) {
+                    NotBeService.this.notify();
+                }
+            }
+
+            @Override
+            public void onLost(Network network) {
+                super.onLost(network);
+                Log.d(LOG_TAG, "NetworkStateCallback.onLost");
+            }
+
+            @Override
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+                super.onCapabilitiesChanged(network, capabilities);
+                Log.d(LOG_TAG, "NetworkStateCallback.onCapabilitiesChanged");
+            }
+        };
+
+        mManager.registerDefaultNetworkCallback(callback);
+
         Log.d(LOG_TAG, "onCreate");
         IntentFilter filter = new IntentFilter();
-        filter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
         filter.addAction(INTENT_DATA_STALL_ALARM);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);

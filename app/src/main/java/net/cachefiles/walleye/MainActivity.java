@@ -60,7 +60,7 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupWithNavController(binding.navView, navController);
 
         final Intent intent = new Intent();
-        intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.WalleyeNotbeService");
+        intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
 
         HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);

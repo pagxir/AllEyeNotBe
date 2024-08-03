@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
+import android.net.NetworkRequest;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -39,6 +40,8 @@ import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.channels.SocketChannel;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class NotBeService extends VpnService {
 
@@ -46,6 +49,11 @@ public class NotBeService extends VpnService {
         @Override
         public void basicTypes(int anInt, long aLong, boolean aBoolean, float aFloat, double aDouble, String aString) throws RemoteException {
 
+        }
+
+        @Override
+        public boolean connected() {
+            return mNeedEstablish;
         }
     };
 
@@ -62,7 +70,7 @@ public class NotBeService extends VpnService {
 
     private boolean mNeedTeardown = false;
     private boolean mNeedEstablish = false;
-    private boolean mBootEstablish = true;
+    private boolean mBootEstablish = false;
 
     private Thread mThread = null;
     private Thread mDataStallThread = null;
@@ -75,7 +83,7 @@ public class NotBeService extends VpnService {
     private volatile String mLinkServer = "114.215.99.157";
     private volatile String mLinkDomain = null;
     private String mPingServer = "180.101.50.188";
-    private final static String LOG_TAG = "WalleyeService";
+    private final static String LOG_TAG = "NotBeService";
     private AlarmManager mAlarmManager = null;
 
     protected static final String INTENT_DATA_STALL_ALARM =
@@ -171,6 +179,120 @@ public class NotBeService extends VpnService {
         }
     };
 
+	final ConnectivityManager.NetworkCallback mCallback = new ConnectivityManager.NetworkCallback() {
+        Map<String, String> stringMap = new HashMap<>();
+        Map<String, Integer> preferMap = new HashMap<>();
+
+        @Override
+        public void onAvailable(Network network) {
+            super.onAvailable(network);
+			String netId = network.toString();
+            Log.d(LOG_TAG, "NetworkStateCallback.onAvailable " + netId);
+
+            LinkProperties linkProperties = mManager.getLinkProperties(network);
+            if (linkProperties == null) {
+                return;
+            }
+
+            List<InetAddress> servers = linkProperties.getDnsServers();
+            if (servers == null) {
+                return;
+            }
+
+            preferMap.put(netId, mManager.getMultipathPreference(network));
+            for (InetAddress server : servers) {
+                if (server instanceof Inet4Address) {
+                    stringMap.put(netId, server.getHostAddress());
+                }
+            }
+
+            synchronized (mDataStallThread) {
+                mDataStallThread.notify();
+            }
+
+            synchronized(NotBeService.this) {
+                NotBeService.this.notify();
+            }
+        }
+
+        @Override
+        public void onLost(Network network) {
+            super.onLost(network);
+			String netId = network.toString();
+            Log.d(LOG_TAG, "NetworkStateCallback.onLost " + netId);
+
+            stringMap.remove(netId);
+            preferMap.remove(netId);
+
+            String  prefName = "";
+            Integer prefValue = 0;
+            for (Map.Entry<String, Integer> entry : preferMap.entrySet()) {
+				Log.d(LOG_TAG, "key: " + entry.getKey() + " value: " + entry.getValue());
+                if (prefValue < entry.getValue()) {
+                    prefValue = entry.getValue();
+                    prefName = entry.getKey();
+                }
+            }
+
+            if (prefValue != 0) {
+                System.setProperty("DNS_SHELL", stringMap.get(prefName));
+                NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
+            }
+        }
+
+        @Override
+        public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
+            super.onCapabilitiesChanged(network, capabilities);
+			String netId = network.toString();
+            Log.d(LOG_TAG, "NetworkStateCallback.onCapabilitiesChanged " + netId);
+
+            LinkProperties linkProperties = mManager.getLinkProperties(network);
+            if (linkProperties == null) {
+                return;
+            }
+
+            if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND)) {
+                Log.d(LOG_TAG, "NetworkStateCallback.onCapabilitiesChanged no NET_CAPABILITY_FOREGROUND");
+                return;
+            }
+
+            List<InetAddress> servers = linkProperties.getDnsServers();
+            if (servers == null) {
+                return;
+            }
+
+            preferMap.put(netId, mManager.getMultipathPreference(network));
+            for (InetAddress server : servers) {
+                if (server instanceof Inet4Address) {
+                    stringMap.put(linkProperties.getInterfaceName(), server.getHostAddress());
+                }
+            }
+
+            String  prefName = "";
+            Integer prefValue = 0;
+            for (Map.Entry<String, Integer> entry : preferMap.entrySet()) {
+				Log.d(LOG_TAG, "key: " + entry.getKey() + " value: " + entry.getValue());
+                if (prefValue < entry.getValue()) {
+                    prefValue = entry.getValue();
+                    prefName = entry.getKey();
+                }
+            }
+
+            if (prefValue != 0) {
+                System.setProperty("DNS_SHELL", stringMap.get(prefName));
+                NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
+            }
+
+            synchronized (mDataStallThread) {
+                mDataStallThread.notify();
+            }
+
+            synchronized(NotBeService.this) {
+                NotBeService.this.notify();
+            }
+        }
+    };
+
     @Override
     public void onCreate( ) {
         Intent intent = new Intent(INTENT_DOZE_ALARM);
@@ -197,52 +319,11 @@ public class NotBeService extends VpnService {
         mQuited = false;
         mThread.start();
 
-        final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
-            @Override
-            public void onAvailable(Network network) {
-                super.onAvailable(network);
-                Log.d(LOG_TAG, "NetworkStateCallback.onAvailable");
-
-                LinkProperties linkProperties = mManager.getLinkProperties(network);
-                if ("tun0".equals(linkProperties.getInterfaceName())) {
-                    return;
-                }
-
-                List<InetAddress> servers = linkProperties.getDnsServers();
-                if (servers == null) {
-                    return;
-                }
-
-                for (InetAddress server : servers) {
-                    if (server instanceof Inet4Address) {
-                        System.setProperty("DNS_SHELL", server.getHostAddress());
-                        NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
-                    }
-                }
-
-                synchronized (mDataStallThread) {
-                    mDataStallThread.notify();
-                }
-
-                synchronized(NotBeService.this) {
-                    NotBeService.this.notify();
-                }
-            }
-
-            @Override
-            public void onLost(Network network) {
-                super.onLost(network);
-                Log.d(LOG_TAG, "NetworkStateCallback.onLost");
-            }
-
-            @Override
-            public void onCapabilitiesChanged(Network network, NetworkCapabilities capabilities) {
-                super.onCapabilitiesChanged(network, capabilities);
-                Log.d(LOG_TAG, "NetworkStateCallback.onCapabilitiesChanged");
-            }
-        };
-
-        mManager.registerDefaultNetworkCallback(callback);
+        NetworkRequest networkRequest = new NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND)
+            .build();
+        mManager.registerNetworkCallback(networkRequest, mCallback);
 
         Log.d(LOG_TAG, "onCreate");
         IntentFilter filter = new IntentFilter();
@@ -344,6 +425,7 @@ public class NotBeService extends VpnService {
     public void onDestroy() {
         Log.d(LOG_TAG, "onDestroy enter");
         unregisterReceiver(mWalleyeMonitor);
+        mManager.unregisterNetworkCallback(mCallback);
 
         try {
             NotBeVPN.vpn_set_disconnect(mLinkId);
@@ -437,6 +519,7 @@ public class NotBeService extends VpnService {
             BufferedReader reader = new BufferedReader(new InputStreamReader(fsin));
 
             String line;
+            Log.d(LOG_TAG, "getPackageName=" + this.getPackageName());
             while ((line = reader.readLine()) != null) {
 
                 if (line.matches("^ *#")) {
@@ -471,27 +554,18 @@ public class NotBeService extends VpnService {
                 } else if (strip.startsWith("setDnsShell")) {
                     if (args.length > 1) { NotBeVPN.vpn_set_dns_shell(args[1]); }
                     else {
-
-                        StringBuilder nameservers = new StringBuilder();
                         ConnectivityManager manager = mManager;
-                        for (Network network: manager.getAllNetworks()) {
-                            NetworkInfo networkInfo = manager.getNetworkInfo(network);
-                            // if (networkInfo.isConnected()) {
-                            LinkProperties linkProperties = manager.getLinkProperties(network);
+                        Network network = manager.getActiveNetwork();
+                        LinkProperties linkProperties = manager.getLinkProperties(network);
 
-                            Log.d("DnsInfo", "iface = " + linkProperties.getInterfaceName());
-                            Log.d("DnsInfo", "dns = " + linkProperties.getDnsServers());
-                            if ("tun0".equals(linkProperties.getInterfaceName())) {
-                                continue;
-                            }
-
+                        Log.d("DnsInfo", "dns = " + linkProperties.getDnsServers());
+                        Log.d("DnsInfo", "iface = " + linkProperties.getInterfaceName());
+                        if (!"tun0".equals(linkProperties.getInterfaceName())) {
                             List<InetAddress> servers = linkProperties.getDnsServers();
                             if (servers != null) {
-                                nameservers.append(linkProperties.getInterfaceName());
-                                nameservers.append(": ");
                                 for (InetAddress server: servers) {
+									System.setProperty("DNS_SHELL", server.getHostAddress());
                                     NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
-                                    nameservers.append(" ");
                                 }
                             }
                         }

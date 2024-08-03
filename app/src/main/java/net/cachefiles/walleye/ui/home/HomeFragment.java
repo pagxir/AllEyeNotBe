@@ -39,6 +39,7 @@ public class HomeFragment extends Fragment {
 
         homeViewModel.getState().observe(getViewLifecycleOwner(), state -> {
             switchView.setText(state? "On": "Off");
+            switchView.setChecked(state);
         });
 
         final ActivityResultCallback<ActivityResult> callback = new ActivityResultCallback<ActivityResult>() {

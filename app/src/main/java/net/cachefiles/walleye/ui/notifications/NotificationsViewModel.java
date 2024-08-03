@@ -10,7 +10,14 @@ public class NotificationsViewModel extends ViewModel {
 
     public NotificationsViewModel() {
         mText = new MutableLiveData<>();
-        mText.setValue("This is notifications fragment");
+
+        String dnsShell =  System.getProperty("DNS_SHELL");
+        if (dnsShell != null)
+            mText.setValue(dnsShell);
+    }
+
+    public void setText(String title) {
+        mText.setValue(title);
     }
 
     public LiveData<String> getText() {

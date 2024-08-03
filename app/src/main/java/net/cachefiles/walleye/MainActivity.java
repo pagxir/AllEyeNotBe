@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.RemoteException;
 import android.util.Log;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -20,10 +21,12 @@ import androidx.navigation.ui.NavigationUI;
 
 import net.cachefiles.walleye.databinding.ActivityMainBinding;
 import net.cachefiles.walleye.ui.home.HomeViewModel;
+import net.cachefiles.walleye.ui.notifications.NotificationsViewModel;
 
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
+	private boolean connectionOkay = false;
     final static String LOG_TAG = "WalleyeUI";
     final static String serverURI = "udp://one.cachefiles.net:8080";
 
@@ -34,6 +37,7 @@ public class MainActivity extends AppCompatActivity {
         public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
             Log.d(LOG_TAG, "onServiceConnected");
             mAidl = INotBeAidlInterface.Stub.asInterface(iBinder);
+            updateView(mAidl);
         }
 
         @Override
@@ -64,10 +68,38 @@ public class MainActivity extends AppCompatActivity {
         intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
         intent.putExtra("SERVER", serverURI);
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+    }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        Log.d(LOG_TAG, "onResume");
+
+        String dnsShell =  System.getProperty("DNS_SHELL");
+        if (dnsShell != null) {
+            NotificationsViewModel model = new ViewModelProvider(this).get(NotificationsViewModel.class);
+            model.setText(dnsShell);
+        }
+    }
+
+	public void updateView(INotBeAidlInterface aidl) {
         HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);
 
+        try {
+            model.setState(aidl.connected());
+            connectionOkay = true;
+        } catch (RemoteException e) {
+            Log.d(LOG_TAG, "aidl.connected: " + e);
+        }
+
+        final Intent intent = new Intent();
+        intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
+        intent.putExtra("SERVER", serverURI);
+
         model.getState().observe(this, uiState -> {
+            if (!connectionOkay) {
+                return;
+            }
 
             if (uiState) {
                 intent.putExtra("ESTABLISH", true);
@@ -79,6 +111,5 @@ public class MainActivity extends AppCompatActivity {
 
             startService(intent);
         });
-    }
-
+	}
 }

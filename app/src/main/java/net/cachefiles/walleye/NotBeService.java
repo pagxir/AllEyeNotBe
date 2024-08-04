@@ -176,7 +176,7 @@ public class NotBeService extends VpnService {
                 }
             }
 
-            if (prefValue != -1) {
+            if (prefValue != -1 && null != stringMap.get(prefName)) {
                 String old = System.getProperty("DNS_SHELL");
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
@@ -235,7 +235,7 @@ public class NotBeService extends VpnService {
                 }
             }
 
-            if (prefValue != -1) {
+            if (prefValue != -1 && null != stringMap.get(prefName)) {
                 String old = System.getProperty("DNS_SHELL");
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
@@ -466,11 +466,11 @@ public class NotBeService extends VpnService {
                     else {
                         ConnectivityManager manager = mManager;
                         Network network = manager.getActiveNetwork();
-                        LinkProperties linkProperties = manager.getLinkProperties(network);
+						if (network != null && manager.getLinkProperties(network) != null) {
+                            LinkProperties linkProperties = manager.getLinkProperties(network);
 
-                        Log.d("DnsInfo", "dns = " + linkProperties.getDnsServers());
-                        Log.d("DnsInfo", "iface = " + linkProperties.getInterfaceName());
-                        if (!"tun0".equals(linkProperties.getInterfaceName())) {
+                            Log.d("DnsInfo", "dns = " + linkProperties.getDnsServers());
+                            Log.d("DnsInfo", "iface = " + linkProperties.getInterfaceName());
                             List<InetAddress> servers = linkProperties.getDnsServers();
                             if (servers != null) {
                                 for (InetAddress server: servers) {

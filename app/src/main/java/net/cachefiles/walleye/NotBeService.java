@@ -84,46 +84,9 @@ public class NotBeService extends VpnService {
     private volatile String mLinkDomain = null;
     private String mPingServer = "180.101.50.188";
     private final static String LOG_TAG = "NotBeService";
-    private AlarmManager mAlarmManager = null;
 
     protected static final String INTENT_DATA_STALL_ALARM =
             "com.android.internal.telephony.data-stall";
-
-    protected static final String INTENT_DOZE_ALARM =
-            "net.cachefiles.net.internal.doze-maintain";
-
-    protected static final String INTENT_FREEZE_ALARM =
-            "net.cachefiles.net.internal.freeze-maintain";
-
-    private int mDelayTimes = 0;
-    private static final int mDelayInMs = 60 * 1000 * 27;
-    private static PendingIntent mDozeAlarmIntent = null;
-    private static PendingIntent mFreezeAlarmIntent = null;
-
-    static String blackPackages = "com.taobao.idlefish";
-
-    // am start-activity -a com.oasisfeng.island.action.FREEZE --ez always true
-    // -d packages:com.taobao.idlefish --es caller test android/com.android.internal.app.ForwardIntentToManagedProfile
-
-    static private void FreezeOrResume(Context context, boolean resume) {
-        final Intent e = new Intent("dummy").setPackage(context.getPackageName());
-
-        Intent freezeIntent = new Intent("com.oasisfeng.island.action.".concat(resume? "UNFREEZE": "FREEZE"));
-        freezeIntent.putExtra("always", true);
-
-        freezeIntent.setData(Uri.fromParts("packages", blackPackages, null));
-        freezeIntent.putExtra("caller", PendingIntent.getBroadcast(context, 0x10001, e, PendingIntent.FLAG_IMMUTABLE));
-        freezeIntent.setComponent(new ComponentName("android", "com.android.internal.app.ForwardIntentToManagedProfile"));
-        freezeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-        if (!blackPackages.isEmpty())
-            context.startActivity(freezeIntent);
-
-        if (resume)
-            Log.d(LOG_TAG, "enable idle fish " + blackPackages);
-        else
-            Log.d(LOG_TAG, "disable idle fish " + blackPackages);
-    }
 
     private BroadcastReceiver mWalleyeMonitor = new BroadcastReceiver() {
         @Override
@@ -134,11 +97,6 @@ public class NotBeService extends VpnService {
                 Log.d(LOG_TAG, "Screen Off");
                 mIsScreenOn = false;
                 NotBeVPN.vpn_set_powersave(-1, true);
-                mAlarmManager.set(AlarmManager.ELAPSED_REALTIME,
-                        SystemClock.elapsedRealtime() + mDelayInMs, mDozeAlarmIntent);
-                mAlarmManager.set(AlarmManager.ELAPSED_REALTIME,
-                        SystemClock.elapsedRealtime() + 1000 * 27, mFreezeAlarmIntent);
-                mDelayTimes = 0;
             } else if (action.equals(Intent.ACTION_SCREEN_ON)) {
                 Log.d(LOG_TAG, "Screen On");
                 mIsScreenOn = true;
@@ -146,25 +104,6 @@ public class NotBeService extends VpnService {
                 synchronized (mDataStallThread) {
                     if (mDataStallTigger) mDataStallThread.notify();
                 }
-                mAlarmManager.cancel(mDozeAlarmIntent);
-                mAlarmManager.cancel(mFreezeAlarmIntent);
-            } else if (action.equals(INTENT_FREEZE_ALARM)) {
-                Log.d(LOG_TAG, "auto freeze stupid package " + blackPackages);
-                FreezeOrResume(context, mIsScreenOn);
-                mAlarmManager.cancel(mFreezeAlarmIntent);
-            } else if (action.equals(INTENT_DOZE_ALARM)) {
-                if (!mIsScreenOn) {
-                    Log.d(LOG_TAG, "Doze maintain");
-                    NotBeVPN.vpn_set_powersave(-1, false);
-                    /*
-                    mAlarmManager.set(AlarmManager.ELAPSED_REALTIME,
-                            SystemClock.elapsedRealtime() + mDelayInMs * (1 << mDelayTimes), mDozeAlarmIntent);
-                    if (mDelayTimes < 10) {
-                        mDelayTimes++;
-                    }
-                    */
-                }
-                mAlarmManager.cancel(mDozeAlarmIntent);
             } else if (action.equals(INTENT_DATA_STALL_ALARM)) {
                 Log.d(LOG_TAG, "data stall trigger");
                 synchronized (mDataStallThread) {
@@ -182,6 +121,7 @@ public class NotBeService extends VpnService {
 	final ConnectivityManager.NetworkCallback mCallback = new ConnectivityManager.NetworkCallback() {
         Map<String, String> stringMap = new HashMap<>();
         Map<String, Integer> preferMap = new HashMap<>();
+        Map<String, Network> networkMap = new HashMap<>();
 
         @Override
         public void onAvailable(Network network) {
@@ -199,6 +139,7 @@ public class NotBeService extends VpnService {
                 return;
             }
 
+            networkMap.put(netId, network);
             preferMap.put(netId, mManager.getMultipathPreference(network));
             for (InetAddress server : servers) {
                 if (server instanceof Inet4Address) {
@@ -223,9 +164,10 @@ public class NotBeService extends VpnService {
 
             stringMap.remove(netId);
             preferMap.remove(netId);
+            networkMap.remove(netId);
 
             String  prefName = "";
-            Integer prefValue = 0;
+            Integer prefValue = -1;
             for (Map.Entry<String, Integer> entry : preferMap.entrySet()) {
 				Log.d(LOG_TAG, "key: " + entry.getKey() + " value: " + entry.getValue());
                 if (prefValue < entry.getValue()) {
@@ -234,9 +176,23 @@ public class NotBeService extends VpnService {
                 }
             }
 
-            if (prefValue != 0) {
+            if (prefValue != -1) {
+                String old = System.getProperty("DNS_SHELL");
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
+
+                if (mUnderlyingNetwork == null || old == null || !old.equals(stringMap.get(prefName))) {
+                    saveUnderlyingNetworks(networkMap.get(prefName));
+                    NotBeVPN.vpn_set_disconnect(mLinkId);
+                }
+            }
+
+            synchronized (mDataStallThread) {
+                mDataStallThread.notify();
+            }
+
+            synchronized(NotBeService.this) {
+                NotBeService.this.notify();
             }
         }
 
@@ -260,7 +216,8 @@ public class NotBeService extends VpnService {
             if (servers == null) {
                 return;
             }
-
+ 
+            networkMap.put(netId, network);
             preferMap.put(netId, mManager.getMultipathPreference(network));
             for (InetAddress server : servers) {
                 if (server instanceof Inet4Address) {
@@ -269,7 +226,7 @@ public class NotBeService extends VpnService {
             }
 
             String  prefName = "";
-            Integer prefValue = 0;
+            Integer prefValue = -1;
             for (Map.Entry<String, Integer> entry : preferMap.entrySet()) {
 				Log.d(LOG_TAG, "key: " + entry.getKey() + " value: " + entry.getValue());
                 if (prefValue < entry.getValue()) {
@@ -278,9 +235,15 @@ public class NotBeService extends VpnService {
                 }
             }
 
-            if (prefValue != 0) {
+            if (prefValue != -1) {
+                String old = System.getProperty("DNS_SHELL");
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
+
+                if (mUnderlyingNetwork == null || old == null || !old.equals(stringMap.get(prefName))) {
+                    saveUnderlyingNetworks(networkMap.get(prefName));
+                    NotBeVPN.vpn_set_disconnect(mLinkId);
+                }
             }
 
             synchronized (mDataStallThread) {
@@ -295,14 +258,6 @@ public class NotBeService extends VpnService {
 
     @Override
     public void onCreate( ) {
-        Intent intent = new Intent(INTENT_DOZE_ALARM);
-        mDozeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-
-        intent = new Intent(INTENT_FREEZE_ALARM);
-        mFreezeAlarmIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-
-        mAlarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-
         mManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         mHandler = new Handler();
 
@@ -330,8 +285,6 @@ public class NotBeService extends VpnService {
         filter.addAction(INTENT_DATA_STALL_ALARM);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
-        filter.addAction(INTENT_FREEZE_ALARM);
-        filter.addAction(INTENT_DOZE_ALARM);
         registerReceiver(mWalleyeMonitor, filter, RECEIVER_EXPORTED);
     }
 
@@ -382,7 +335,7 @@ public class NotBeService extends VpnService {
             }
             reader.close();
             fsin.close();
-            blackPackages = builder.toString();
+            // blackPackages = builder.toString();
         } catch (IOException e) {
 
         }
@@ -447,52 +400,6 @@ public class NotBeService extends VpnService {
     }
 
     static final String[] externalNetworks = {
-            "1.0.0.0/8",
-            "2.0.0.0/7",
-            "4.0.0.0/6",
-            "8.0.0.0/7",
-            "11.0.0.0/8",
-            "12.0.0.0/6",
-            "16.0.0.0/4",
-            "32.0.0.0/3",
-            "64.0.0.0/3",
-            "96.0.0.0/4",
-            "112.0.0.0/5",
-            "120.0.0.0/6",
-            "124.0.0.0/7",
-            "126.0.0.0/8",
-            "128.0.0.0/3",
-            "160.0.0.0/5",
-            "168.0.0.0/8",
-            "169.0.0.0/9",
-            "169.128.0.0/10",
-            "169.192.0.0/11",
-            "169.224.0.0/12",
-            "169.240.0.0/13",
-            "169.248.0.0/14",
-            "169.252.0.0/15",
-            "169.255.0.0/16",
-            "170.0.0.0/7",
-            "172.0.0.0/12",
-            "172.32.0.0/11",
-            "172.64.0.0/10",
-            "172.128.0.0/9",
-            "173.0.0.0/8",
-            "174.0.0.0/7",
-            "176.0.0.0/4",
-            "192.0.0.0/9",
-            "192.128.0.0/11",
-            "192.160.0.0/13",
-            "192.169.0.0/16",
-            "192.170.0.0/15",
-            "192.172.0.0/14",
-            "192.176.0.0/12",
-            "192.192.0.0/10",
-            "193.0.0.0/8",
-            "194.0.0.0/7",
-            "196.0.0.0/6",
-            "200.0.0.0/5",
-            "208.0.0.0/4"
     };
 
     static InetAddress getAllByName(String domain) throws UnknownHostException {
@@ -501,9 +408,12 @@ public class NotBeService extends VpnService {
         for (InetAddress item: list) {
             if (item instanceof Inet4Address) {
                 return item;
-                //} else if (item instanceof Inet6Address) {
-                //    if (item.getHostAddress().startsWith("64:")) continue;
-                //    return item;
+			} else if (item instanceof Inet6Address) {
+                Inet6Address address = (Inet6Address)item;
+                byte[] target = address.getAddress();
+                int match = (target[0] & 0x20);
+                if (match == 0x20) continue;
+                return item;
             }
         }
 
@@ -566,6 +476,7 @@ public class NotBeService extends VpnService {
                                 for (InetAddress server: servers) {
 									System.setProperty("DNS_SHELL", server.getHostAddress());
                                     NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
+                                    saveUnderlyingNetworks(network);
                                 }
                             }
                         }
@@ -734,18 +645,18 @@ public class NotBeService extends VpnService {
         return null;
     }
 
-    private boolean isLinkAvailable()
-    {
-        NetworkInfo info = mManager.getActiveNetworkInfo();
+    private Network mUnderlyingNetwork = null;
+    public void saveUnderlyingNetworks(Network network) {
+        mUnderlyingNetwork = network;
+    }
 
-        if (info == null || !info.isConnected()) {
+    private boolean isLinkAvailable() {
+        if (mUnderlyingNetwork == null) {
             return false;
         }
 
-        return info.getType() == ConnectivityManager.TYPE_WIFI
-                || info.getType() == ConnectivityManager.TYPE_MOBILE
-                || info.getType() == ConnectivityManager.TYPE_ETHERNET
-                || info.getType() == ConnectivityManager.TYPE_BLUETOOTH;
+        NetworkCapabilities capabilities = mManager.getNetworkCapabilities(mUnderlyingNetwork);
+        return capabilities != null && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND);
     }
 
     private void forward(int tunfd, int linkid) {
@@ -877,9 +788,9 @@ public class NotBeService extends VpnService {
                     continue;
                 }
 
-                NetworkInfo info = mManager.getActiveNetworkInfo();
-                if (info == null || !info.isConnected()
-                        || info.getType() != ConnectivityManager.TYPE_MOBILE) {
+                if (mUnderlyingNetwork == null ||
+                        mManager.getNetworkCapabilities(mUnderlyingNetwork) == null ||
+                        !mManager.getNetworkCapabilities(mUnderlyingNetwork).hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
                     Log.d(LOG_TAG, "data stall mobile data not connected");
                     continue;
                 }

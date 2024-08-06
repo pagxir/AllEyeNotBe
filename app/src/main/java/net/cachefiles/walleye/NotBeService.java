@@ -32,6 +32,8 @@ import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.File;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
@@ -103,6 +105,10 @@ public class NotBeService extends VpnService {
                 NotBeVPN.vpn_set_powersave(-1, false);
                 synchronized (mDataStallThread) {
                     if (mDataStallTigger) mDataStallThread.notify();
+                }
+                synchronized (NotBeService.this) {
+                    NotBeVPN.vpn_set_disconnect(mLinkId);
+                    NotBeService.this.notify();
                 }
             } else if (action.equals(INTENT_DATA_STALL_ALARM)) {
                 Log.d(LOG_TAG, "data stall trigger");
@@ -181,10 +187,13 @@ public class NotBeService extends VpnService {
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
 
+                saveUnderlyingNetworks(networkMap.get(prefName));
                 if (mUnderlyingNetwork == null || old == null || !old.equals(stringMap.get(prefName))) {
-                    saveUnderlyingNetworks(networkMap.get(prefName));
                     NotBeVPN.vpn_set_disconnect(mLinkId);
                 }
+            } else {
+                System.setProperty("DNS_SHELL", "NONE");
+                saveUnderlyingNetworks(null);
             }
 
             synchronized (mDataStallThread) {
@@ -240,8 +249,8 @@ public class NotBeService extends VpnService {
                 System.setProperty("DNS_SHELL", stringMap.get(prefName));
                 NotBeVPN.vpn_set_dns_shell(stringMap.get(prefName));
 
+                saveUnderlyingNetworks(networkMap.get(prefName));
                 if (mUnderlyingNetwork == null || old == null || !old.equals(stringMap.get(prefName))) {
-                    saveUnderlyingNetworks(networkMap.get(prefName));
                     NotBeVPN.vpn_set_disconnect(mLinkId);
                 }
             }
@@ -399,9 +408,6 @@ public class NotBeService extends VpnService {
         }
     }
 
-    static final String[] externalNetworks = {
-    };
-
     static InetAddress getAllByName(String domain) throws UnknownHostException {
         InetAddress[] list = InetAddress.getAllByName(domain);
 
@@ -420,12 +426,19 @@ public class NotBeService extends VpnService {
         return null;
     }
 
+    static String convertStreamToString(InputStream is) {
+        java.util.Scanner s = new java.util.Scanner(is).useDelimiter("\\A");
+        return s.hasNext() ? s.next() : "";
+    }
+
     private ParcelFileDescriptor establish() {
         Builder builder = new Builder();
         boolean haveNS = false, haveIP = false, haveSession = true;
 
         try {
-            FileInputStream fsin = this.openFileInput("netif.conf");
+            File tempFile = new File("netif.conf");
+
+            InputStream fsin = tempFile.exists()? this.openFileInput("netif.conf"): getResources().openRawResource(R.raw.ifconfig);
             BufferedReader reader = new BufferedReader(new InputStreamReader(fsin));
 
             String line;
@@ -474,7 +487,7 @@ public class NotBeService extends VpnService {
                             List<InetAddress> servers = linkProperties.getDnsServers();
                             if (servers != null) {
                                 for (InetAddress server: servers) {
-									System.setProperty("DNS_SHELL", server.getHostAddress());
+                                    System.setProperty("DNS_SHELL", server.getHostAddress());
                                     NotBeVPN.vpn_set_dns_shell(server.getHostAddress());
                                     saveUnderlyingNetworks(network);
                                 }
@@ -521,6 +534,7 @@ public class NotBeService extends VpnService {
 
         boolean external = false, haveRoute = false;
 
+
         try {
             FileInputStream fsin = this.openFileInput("route.conf");
             BufferedReader reader = new BufferedReader(new InputStreamReader(fsin));
@@ -556,9 +570,16 @@ public class NotBeService extends VpnService {
         }
 
         if (!haveRoute || external) {
-            for (String network : externalNetworks) {
-                String[] parts = network.split("/");
-                builder.addRoute(parts[0], Integer.parseInt(parts[1]));
+/* 
+            String[] profiles = getPrefs("prefs.conf", R.raw.prefs);
+*/
+            InputStream inputStream = getResources().openRawResource(R.raw.route);
+            if (inputStream != null) {
+                String externalNetworks = convertStreamToString(inputStream);
+                for (String network : externalNetworks.split("\n")) {
+                    String[] parts = network.split("/");
+                    builder.addRoute(parts[0], Integer.parseInt(parts[1]));
+                }
             }
         }
 

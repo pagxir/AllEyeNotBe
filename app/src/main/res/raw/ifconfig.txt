@@ -1,0 +1,11 @@
+addSearchDomain .
+addAddress 64:ff9b::10.2.0.1/96
+addDnsServer 64:ff9b::127.9.9.9
+addAddress 10.2.0.1/26
+# addDnsServer 8.8.4.4
+setDnsShell
+setMtu 1400
+# allowBypass
+allowFamily inet
+allowFamily inet6
+runCmdShell set nat64_prefix=64:ff9b::

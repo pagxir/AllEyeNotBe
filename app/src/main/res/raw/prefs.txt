@@ -1,0 +1,8 @@
+TencentN|udp://cloud.cachefiles.net:8800
+raksmart|udp://one.cachefiles.net:8080
+# vietnam|udp://vn1.cootail.com:8080
+# vietnam-v6|udp://vn1.603030.xyz:8080
+racknerd|udp://foo.603030.xyz:8080
+churros|udp://ipv4-jp.603030.xyz:8080
+churros-v6|udp://ipv6-jp.603030.xyz:8080
+bluenose-v6|udp://inner.cachefiles.net:8080

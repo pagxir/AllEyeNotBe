@@ -175,7 +175,9 @@ public class NotBeService extends VpnService {
                         if (hostAddress != null) {
                             String old = System.getProperty("DNS_SHELL");
                             System.setProperty("DNS_SHELL", hostAddress);
-                            NotBeVPN.vpn_set_dns_shell(hostAddress);
+                            synchronized(NotBeService.this) {
+                                NotBeVPN.vpn_set_dns_shell(hostAddress);
+                            }
                         }
                     }
                 }
@@ -425,12 +427,29 @@ public class NotBeService extends VpnService {
                 } else if (strip.startsWith("runCmdShell")) {
                     if (args.length > 1) { NotBeVPN.vpn_run_cmd_shell(strip.replaceFirst("runCmdShell", "")); }
                 } else if (strip.startsWith("setDnsShell")) {
-                    if (args.length > 1) { NotBeVPN.vpn_set_dns_shell(args[1]); }
+                    String dnsServer = null;
+                    if (args.length > 1) { dnsServer = args[1];  }
                     else {
                         ConnectivityManager manager = mManager;
                         Network network = manager.getActiveNetwork();
-						if (network != null && manager.getLinkProperties(network) != null) {
+                        if (network != null) {
                             LinkProperties linkProperties = manager.getLinkProperties(network);
+                            if (linkProperties == null) {
+                                continue;
+                            }
+
+                            synchronized(this) {
+                                try {
+                                    wait(17);
+                                } catch (InterruptedException e) {
+                                    Log.d(LOG_TAG, "InterruptedException");
+                                }
+                            }
+
+                            linkProperties = manager.getLinkProperties(network);
+                            if (linkProperties == null) {
+                                continue;
+                            }
 
                             Log.d("DnsInfo", "dns = " + linkProperties.getDnsServers());
                             Log.d("DnsInfo", "iface = " + linkProperties.getInterfaceName());
@@ -447,12 +466,16 @@ public class NotBeService extends VpnService {
                                 if (hostAddress != null) {
                                     String old = System.getProperty("DNS_SHELL");
                                     System.setProperty("DNS_SHELL", hostAddress);
-                                    NotBeVPN.vpn_set_dns_shell(hostAddress);
+                                    dnsServer = hostAddress;
                                 }
                             }
                         }
                     }
 
+                    synchronized(this) {
+                        if (dnsServer != null)
+                            NotBeVPN.vpn_set_dns_shell(dnsServer);
+                    }
                 } else if (strip.startsWith("addDnsServer")) {
                     if (args.length > 1) { builder.addDnsServer(args[1]); Log.d(LOG_TAG, "addDnsServer " + args[1]); haveNS = true; }
                 } else if (strip.startsWith("addAddress")) {

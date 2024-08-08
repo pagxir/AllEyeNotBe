@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onServiceDisconnected(ComponentName componentName) {
             Log.d(LOG_TAG, "onServiceDisconnected");
+            connectionOkay = false;
             mAidl = null;
         }
     };
@@ -64,10 +65,6 @@ public class MainActivity extends AppCompatActivity {
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
         NavigationUI.setupWithNavController(binding.navView, navController);
 
-        final Intent intent = new Intent();
-        intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
-        intent.putExtra("SERVER", serverURI);
-        bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
     }
 
     @Override
@@ -80,6 +77,20 @@ public class MainActivity extends AppCompatActivity {
             NotificationsViewModel model = new ViewModelProvider(this).get(NotificationsViewModel.class);
             model.setText(dnsShell);
         }
+
+        final Intent intent = new Intent();
+        intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
+        intent.putExtra("SERVER", serverURI);
+        bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        Log.d(LOG_TAG, "onPause");
+
+        connectionOkay = false;
+        unbindService(mConnection);
     }
 
 	public void updateView(INotBeAidlInterface aidl) {

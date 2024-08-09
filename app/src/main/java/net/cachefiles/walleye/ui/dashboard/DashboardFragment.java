@@ -5,11 +5,14 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.ListView;
+import android.widget.AdapterView;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import net.cachefiles.walleye.R;
 import net.cachefiles.walleye.databinding.FragmentDashboardBinding;
 
 public class DashboardFragment extends Fragment {
@@ -19,13 +22,37 @@ public class DashboardFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
         DashboardViewModel dashboardViewModel =
-                new ViewModelProvider(this).get(DashboardViewModel.class);
+                new ViewModelProvider(getActivity()).get(DashboardViewModel.class);
 
         binding = FragmentDashboardBinding.inflate(inflater, container, false);
         View root = binding.getRoot();
 
-        final TextView textView = binding.textDashboard;
-        dashboardViewModel.getText().observe(getViewLifecycleOwner(), textView::setText);
+        final ListView listView = binding.list1;
+        // dashboardViewModel.getText().observe(getViewLifecycleOwner(), textView::setText);
+
+        final String[] profiles = {
+            "racknerd|udp://foo.603030.xyz:8080",
+            "churros|udp://ipv4-jp.603030.xyz:8080",
+            "raksmart|udp://one.cachefiles.net:8080", 
+            "churros-v6|udp://ipv6-jp.603030.xyz:8080",
+            "bluenose-v6|udp://inner.cachefiles.net:8080"
+        };
+
+        NotbeProfileAdapter adapter = new NotbeProfileAdapter(getContext(), profiles);
+
+        listView.setAdapter(adapter);
+        listView.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+
+        listView.setOnItemClickListener(new ListView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> arg0, View arg1, int arg2, long arg3) {
+                if (arg2 != -1) {
+                    String url = profiles[arg2].replaceAll(".*|", "");
+                    dashboardViewModel.setURL(url);
+                }
+            }
+        });
+
         return root;
     }
 

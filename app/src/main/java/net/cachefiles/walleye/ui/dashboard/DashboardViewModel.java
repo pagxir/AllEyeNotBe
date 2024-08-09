@@ -10,10 +10,14 @@ public class DashboardViewModel extends ViewModel {
 
     public DashboardViewModel() {
         mText = new MutableLiveData<>();
-        mText.setValue("This is dashboard fragment");
+        mText.setValue("udp://one.cachefiles.net:8080");
     }
 
     public LiveData<String> getText() {
         return mText;
+    }
+
+    public void setURL(String url) {
+        mText.setValue(url);
     }
 }

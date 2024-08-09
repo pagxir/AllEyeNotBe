@@ -72,12 +72,6 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         Log.d(LOG_TAG, "onResume");
 
-        String dnsShell =  System.getProperty("DNS_SHELL");
-        if (dnsShell != null) {
-            NotificationsViewModel model = new ViewModelProvider(this).get(NotificationsViewModel.class);
-            model.setText(dnsShell);
-        }
-
         final Intent intent = new Intent();
         intent.setClassName("net.cachefiles.walleye", "net.cachefiles.walleye.NotBeService");
         intent.putExtra("SERVER", serverURI);
@@ -94,10 +88,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
 	public void updateView(INotBeAidlInterface aidl) {
+        String dnsShell = null;
         HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);
 
         try {
             model.setState(aidl.connected());
+            dnsShell = aidl.nameServer();
             connectionOkay = true;
         } catch (RemoteException e) {
             Log.d(LOG_TAG, "aidl.connected: " + e);
@@ -122,5 +118,10 @@ public class MainActivity extends AppCompatActivity {
 
             startService(intent);
         });
+
+        if (dnsShell != null) {
+            NotificationsViewModel model1 = new ViewModelProvider(this).get(NotificationsViewModel.class);
+            model1.setText(dnsShell);
+        }
 	}
 }

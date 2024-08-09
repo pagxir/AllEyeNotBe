@@ -54,6 +54,11 @@ public class NotBeService extends VpnService {
         }
 
         @Override
+        public String nameServer() {
+           return System.getProperty("DNS_SHELL");
+        }
+
+        @Override
         public boolean connected() {
             return mNeedEstablish;
         }

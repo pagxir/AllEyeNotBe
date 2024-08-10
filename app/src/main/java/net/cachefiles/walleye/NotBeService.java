@@ -260,10 +260,6 @@ public class NotBeService extends VpnService {
             isNeedEstablish = intent.getBooleanExtra("ESTABLISH", mBootEstablish);
             isNeedTeardown = intent.getBooleanExtra("TEARDOWN", false);
             Server = intent.getStringExtra("SERVER");
-        } else {
-            isNeedTeardown = false;
-            isNeedEstablish = true;
-            Server = "udp://one.cachefiles.net:8080";
         }
 
         Log.d(LOG_TAG, "onStartCommand enter teardown/" + isNeedTeardown + " establish/" + isNeedEstablish);
@@ -375,7 +371,7 @@ public class NotBeService extends VpnService {
                 Inet6Address address = (Inet6Address)item;
                 byte[] target = address.getAddress();
                 int match = (target[0] & 0x20);
-                if (match == 0x20) continue;
+                if (match != 0x20) continue;
                 return item;
             }
         }

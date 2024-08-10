@@ -22,13 +22,14 @@ import androidx.navigation.ui.NavigationUI;
 import net.cachefiles.walleye.databinding.ActivityMainBinding;
 import net.cachefiles.walleye.ui.home.HomeViewModel;
 import net.cachefiles.walleye.ui.notifications.NotificationsViewModel;
+import net.cachefiles.walleye.ui.dashboard.DashboardViewModel;
 
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
 	private boolean connectionOkay = false;
     final static String LOG_TAG = "WalleyeUI";
-    final static String serverURI = "udp://one.cachefiles.net:8080";
+    static String serverURI = "udp://one.cachefiles.net:8080";
 
     private ServiceConnection mConnection = new ServiceConnection() {
         INotBeAidlInterface mAidl = null;
@@ -116,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
                 intent.putExtra("TEARDOWN", true);
             }
 
+            intent.putExtra("SERVER", serverURI);
             startService(intent);
         });
 
@@ -123,5 +125,13 @@ public class MainActivity extends AppCompatActivity {
             NotificationsViewModel model1 = new ViewModelProvider(this).get(NotificationsViewModel.class);
             model1.setText(dnsShell);
         }
+
+        DashboardViewModel dashboardViewModel =
+            new ViewModelProvider(this).get(DashboardViewModel.class);
+
+        dashboardViewModel.getText().observe(this, uiState -> {
+            Log.d(LOG_TAG, "DashboardViewModel: " + uiState);
+            serverURI = uiState;
+        });
 	}
 }

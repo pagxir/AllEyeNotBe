@@ -15,9 +15,14 @@ import androidx.lifecycle.ViewModelProvider;
 import net.cachefiles.walleye.R;
 import net.cachefiles.walleye.databinding.FragmentDashboardBinding;
 
+import android.util.Log;
+
 public class DashboardFragment extends Fragment {
 
     private FragmentDashboardBinding binding;
+    private int index = -1;
+
+    final static String LOG_TAG = "WalleyeUI";
 
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
@@ -43,17 +48,38 @@ public class DashboardFragment extends Fragment {
         listView.setAdapter(adapter);
         listView.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
 
+        if (index != -1) {
+            listView.setItemChecked(index, true);
+        }
+
         listView.setOnItemClickListener(new ListView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int arg2, long arg3) {
                 if (arg2 != -1) {
-                    String url = profiles[arg2].replaceAll(".*|", "");
+                    String url = profiles[arg2].replaceFirst(".*\\|", "");
+                    Log.d(LOG_TAG, "onItemClick: arg2=" + arg2 + " url=" + url);
                     dashboardViewModel.setURL(url);
+                    index = arg2;
                 }
             }
         });
 
         return root;
+    }
+
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            index = savedInstanceState.getInt("INDEX");
+        }
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle saveState) {
+        super.onSaveInstanceState(saveState);
+        saveState.putInt("INDEX", index);
     }
 
     @Override

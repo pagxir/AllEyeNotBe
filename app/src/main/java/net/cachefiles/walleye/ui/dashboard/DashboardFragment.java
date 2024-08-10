@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 import android.widget.ListView;
 import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -16,6 +17,7 @@ import net.cachefiles.walleye.R;
 import net.cachefiles.walleye.databinding.FragmentDashboardBinding;
 
 import android.util.Log;
+import java.util.ArrayList;
 
 public class DashboardFragment extends Fragment {
 
@@ -43,7 +45,14 @@ public class DashboardFragment extends Fragment {
             "bluenose-v6|udp://inner.cachefiles.net:8080"
         };
 
-        NotbeProfileAdapter adapter = new NotbeProfileAdapter(getContext(), profiles);
+        final ArrayList<String> profileArray = new ArrayList<String>();
+        profileArray.add("racknerd");
+        profileArray.add("churros");
+        profileArray.add("raksmart");
+        profileArray.add("churros6");
+        profileArray.add("bluenose");
+
+        ArrayAdapter adapter = new ArrayAdapter(getContext(), R.layout.profile_notbe, profileArray); 
 
         listView.setAdapter(adapter);
         listView.setChoiceMode(ListView.CHOICE_MODE_SINGLE);

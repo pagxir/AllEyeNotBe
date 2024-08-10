@@ -27,7 +27,8 @@ public class NotbeProfileView extends FrameLayout implements Checkable {
 
     @Override
     public boolean isChecked() {
-        mTitleView.setText(mTag?mTagValue:mUntagValue);
+        mTitleView.setText(mTag? mTagValue: mUntagValue);
+        mSelected.setVisibility(mTag? View.VISIBLE: View.INVISIBLE);
         // mTag = mSelected.isChecked();
         return mSelected.isChecked();
     }
@@ -35,20 +36,23 @@ public class NotbeProfileView extends FrameLayout implements Checkable {
     @Override
     public void setChecked(boolean checked) {
         mTag = checked;
-        mTitleView.setText(mTag?mTagValue:mUntagValue);
+        mTitleView.setText(mTag? mTagValue: mUntagValue);
+        mSelected.setVisibility(mTag? View.VISIBLE: View.INVISIBLE);
         mSelected.setChecked(checked);
     }
 
     @Override
     public void toggle() {
         mTag = !mTag;
-        mTitleView.setText(mTag?mTagValue:mUntagValue);
+        mTitleView.setText(mTag? mTagValue: mUntagValue);
+        mSelected.setVisibility(mTag? View.VISIBLE: View.INVISIBLE);
         mSelected.toggle();
     }
 
     public void setText(String text) {
         mTagValue = text;
         mUntagValue = "$" + text;
-        mTitleView.setText(mTag?mTagValue:mUntagValue);
+        mSelected.setVisibility(mTag? View.VISIBLE: View.INVISIBLE);
+        mTitleView.setText(mTag? mTagValue: mUntagValue);
     }
 }

@@ -12,8 +12,9 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:layout_weight="1"
-        android:focusable="false"
-        android:background="?android:attr/selectableItemBackground">
+        android:focusable="false">
+		<!-- android:background="@drawable/listview_bg" -->
+        <!-- android:background="?android:attr/selectableItemBackground" -->
 
         <TextView
             android:id="@+id/title"

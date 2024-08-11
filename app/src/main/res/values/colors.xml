@@ -9,6 +9,6 @@
     <color name="white">#FFFFFFFF</color>
 	<color name="unfocused">#cccccccc</color>
 	<color name="pressed">#fff22fff</color>
-	<color name="selected">#ff033000</color>
+	<color name="selected">#808f8303</color>
 	<color name="focused">#ffff44ff</color>
 </resources>

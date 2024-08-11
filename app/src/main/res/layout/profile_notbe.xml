@@ -4,6 +4,8 @@
     android:id="@+id/title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_margin="12dp"
+    android:paddingLeft="25dp"
     android:singleLine="true"
     android:textSize="20sp"
     android:gravity="center_vertical"

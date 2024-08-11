@@ -11,6 +11,8 @@ import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.CheckBox;
+import android.widget.EditText;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
@@ -36,10 +38,22 @@ public class HomeFragment extends Fragment {
         View root = binding.getRoot();
 
         final Switch switchView = binding.switch1;
+        final CheckBox checkBox1 = binding.checkBox;
+        final EditText editText1 = binding.editTextText;
 
         homeViewModel.getState().observe(getViewLifecycleOwner(), state -> {
             switchView.setText(state? "On": "Off");
             switchView.setChecked(state);
+        });
+
+        homeViewModel.getText().observe(getViewLifecycleOwner(), editText1::setText);
+
+        checkBox1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Log.d("HomeFragment", "isChecked " + isChecked);
+                homeViewModel.setIpv6State(isChecked);
+            }
         });
 
         final ActivityResultCallback<ActivityResult> callback = new ActivityResultCallback<ActivityResult>() {

@@ -10,5 +10,6 @@
 	<color name="unfocused">#cccccccc</color>
 	<color name="pressed">#fff22fff</color>
 	<color name="selected">#808f8303</color>
+	<color name="border">#80038f83</color>
 	<color name="focused">#ffff44ff</color>
 </resources>

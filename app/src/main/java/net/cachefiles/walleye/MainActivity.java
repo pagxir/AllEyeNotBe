@@ -27,6 +27,7 @@ import net.cachefiles.walleye.ui.dashboard.DashboardViewModel;
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
+	private boolean routingIpv6 = false;
 	private boolean connectionOkay = false;
     final static String LOG_TAG = "WalleyeUI";
     static String serverURI = "udp://one.cachefiles.net:8080";
@@ -109,6 +110,12 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
 
+            try {
+                aidl.setIpv6(routingIpv6);
+            } catch (RemoteException e) {
+                Log.d(LOG_TAG, "aidl.connected: " + e);
+            }
+
             if (uiState) {
                 intent.putExtra("ESTABLISH", true);
                 intent.removeExtra("TEARDOWN");
@@ -121,6 +128,11 @@ public class MainActivity extends AppCompatActivity {
             startService(intent);
         });
 
+        model.getIpv6State().observe(this, uiState -> {
+            Log.d(LOG_TAG, "Ipv6State: " + uiState);
+            routingIpv6 = uiState;
+        });
+
         if (dnsShell != null) {
             NotificationsViewModel model1 = new ViewModelProvider(this).get(NotificationsViewModel.class);
             model1.setText(dnsShell);
@@ -131,6 +143,7 @@ public class MainActivity extends AppCompatActivity {
 
         dashboardViewModel.getText().observe(this, uiState -> {
             Log.d(LOG_TAG, "DashboardViewModel: " + uiState);
+            model.setText(uiState);
             serverURI = uiState;
         });
 	}

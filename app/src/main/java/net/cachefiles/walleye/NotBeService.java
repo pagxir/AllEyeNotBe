@@ -59,6 +59,11 @@ public class NotBeService extends VpnService {
         }
 
         @Override
+        public void setIpv6(boolean enabled) {
+            routingIpv6 = enabled;
+        }
+
+        @Override
         public boolean connected() {
             return mNeedEstablish;
         }
@@ -72,6 +77,7 @@ public class NotBeService extends VpnService {
 
     private volatile boolean mQuited = false;
     private volatile boolean isIP6 = false;
+    private volatile boolean routingIpv6 = false;
     private boolean mIsRunning = false;
     private boolean mIsScreenOn = false;
 
@@ -555,7 +561,7 @@ public class NotBeService extends VpnService {
 /* 
             String[] profiles = getPrefs("prefs.conf", R.raw.prefs);
 */
-            InputStream inputStream = getResources().openRawResource(R.raw.route);
+            InputStream inputStream = getResources().openRawResource(routingIpv6? R.raw.route_ipv6: R.raw.route);
             if (inputStream != null) {
                 String externalNetworks = convertStreamToString(inputStream);
                 for (String network : externalNetworks.split("\n")) {

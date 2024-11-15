@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import android.widget.Switch;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -23,6 +24,7 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
+import net.cachefiles.walleye.DownloadTask;
 import net.cachefiles.walleye.databinding.FragmentHomeBinding;
 
 public class HomeFragment extends Fragment {
@@ -40,6 +42,7 @@ public class HomeFragment extends Fragment {
         final Switch switchView = binding.switch1;
         final CheckBox checkBox1 = binding.checkBox;
         final EditText editText1 = binding.editTextText;
+        final Button updateButton1 = binding.updateButton;
 
         homeViewModel.getState().observe(getViewLifecycleOwner(), state -> {
             switchView.setText(state? "On": "Off");
@@ -68,8 +71,8 @@ public class HomeFragment extends Fragment {
             }
         };
 
-		ActivityResultLauncher<Intent> mActivityResultLauncher = registerForActivityResult(
-				new ActivityResultContracts.StartActivityForResult(), callback);
+        ActivityResultLauncher<Intent> mActivityResultLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(), callback);
 
         switchView.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
@@ -83,6 +86,13 @@ public class HomeFragment extends Fragment {
                 }
 
                 homeViewModel.setState(b);
+            }
+        });
+
+        updateButton1.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new DownloadTask(getContext()).execute("https://resolver.603030.xyz/notatall/NotBeConf.txt");
             }
         });
 

@@ -19,12 +19,37 @@ import net.cachefiles.walleye.databinding.FragmentDashboardBinding;
 import android.util.Log;
 import java.util.ArrayList;
 
+import android.content.Context;
+import java.io.BufferedReader;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
+
 public class DashboardFragment extends Fragment {
 
     private FragmentDashboardBinding binding;
     private int index = -1;
 
     final static String LOG_TAG = "WalleyeUI";
+
+    private String[] loadProfile(Context context) {
+        String line;
+        List<String> lines = new ArrayList<>();
+
+        try {
+            FileInputStream fis = context.openFileInput("NotBeConf.txt");
+            // FileInputStream fis = context.getExternalFilesDir(null).getAbsolutePath() + "/" + "NotBeConfig.txt";
+            BufferedReader reader = new BufferedReader(new InputStreamReader(fis));
+            while ((line = reader.readLine()) != null) lines.add(line);
+            reader.close();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return lines.toArray(new String[0]);
+    }
 
     public View onCreateView(@NonNull LayoutInflater inflater,
                              ViewGroup container, Bundle savedInstanceState) {
@@ -37,20 +62,17 @@ public class DashboardFragment extends Fragment {
         final ListView listView = binding.list1;
         // dashboardViewModel.getText().observe(getViewLifecycleOwner(), textView::setText);
 
-        final String[] profiles = {
-            "racknerd|udp://foo.603030.xyz:8080",
-            "churros|udp://ipv4-jp.603030.xyz:8080",
-            "raksmart|udp://one.cachefiles.net:8080", 
-            "churros-v6|udp://ipv6-jp.603030.xyz:8080",
-            "bluenose-v6|udp://inner.cachefiles.net:8080"
-        };
-
+        final String[] profiles = loadProfile(getContext());
         final ArrayList<String> profileArray = new ArrayList<String>();
-        profileArray.add("racknerd");
-        profileArray.add("churros");
-        profileArray.add("raksmart");
-        profileArray.add("churros6");
-        profileArray.add("bluenose");
+        final ArrayList<String> profileContent = new ArrayList<String>();
+
+        for (String item: profiles) {
+            String[] parts = item.split("\\|");
+            if (parts.length > 1 && !parts[0].startsWith("#")) {
+                profileContent.add(parts[1]);
+                profileArray.add(parts[0]);
+            }
+        }
 
         ArrayAdapter adapter = new ArrayAdapter(getContext(), R.layout.profile_notbe, profileArray); 
 
@@ -65,7 +87,8 @@ public class DashboardFragment extends Fragment {
             @Override
             public void onItemClick(AdapterView<?> arg0, View arg1, int arg2, long arg3) {
                 if (arg2 != -1) {
-                    String url = profiles[arg2].replaceFirst(".*\\|", "");
+                    // String url = profiles[arg2].replaceFirst(".*\\|", "");
+                    String url = profileContent.get(arg2);
                     Log.d(LOG_TAG, "onItemClick: arg2=" + arg2 + " url=" + url);
                     dashboardViewModel.setURL(url);
                     index = arg2;

@@ -89,7 +89,7 @@ public class MainActivity extends AppCompatActivity {
         unbindService(mConnection);
     }
 
-	public void updateView(INotBeAidlInterface aidl) {
+    public void updateView(INotBeAidlInterface aidl) {
         String dnsShell = null;
         HomeViewModel model = new ViewModelProvider(this).get(HomeViewModel.class);
 
@@ -146,5 +146,5 @@ public class MainActivity extends AppCompatActivity {
             model.setText(uiState);
             serverURI = uiState;
         });
-	}
+    }
 }

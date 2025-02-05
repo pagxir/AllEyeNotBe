@@ -13,4 +13,5 @@ interface INotBeAidlInterface {
     String nameServer();
     boolean connected();
     void setIpv6(boolean enable);
+    void setIpv4(boolean enable);
 }

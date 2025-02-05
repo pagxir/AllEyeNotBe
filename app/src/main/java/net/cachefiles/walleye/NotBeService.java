@@ -64,6 +64,11 @@ public class NotBeService extends VpnService {
         }
 
         @Override
+        public void setIpv4(boolean enabled) {
+            routingIpv4 = enabled;
+        }
+
+        @Override
         public boolean connected() {
             return mNeedEstablish;
         }
@@ -78,6 +83,7 @@ public class NotBeService extends VpnService {
     private volatile boolean mQuited = false;
     private volatile boolean isIP6 = false;
     private volatile boolean routingIpv6 = false;
+    private volatile boolean routingIpv4 = false;
     private boolean mIsRunning = false;
     private boolean mIsScreenOn = false;
 
@@ -390,7 +396,8 @@ public class NotBeService extends VpnService {
         return s.hasNext() ? s.next() : "";
     }
 
-    private ParcelFileDescriptor establish() {
+
+    Builder setupBuilder() {
         Builder builder = new Builder();
         boolean haveNS = false, haveIP = false, haveSession = true;
 
@@ -413,26 +420,28 @@ public class NotBeService extends VpnService {
                 if (strip.startsWith("addSearchDomain")) {
                     if (args.length > 1) { builder.addSearchDomain(args[1]); Log.d(LOG_TAG, "addSearchDomain " + args[1]); }
                 } else if (strip.startsWith("setPingServer")) {
-                    if (args.length > 1) { mPingServer = args[1]; }
+                    if (args.length > 1) { mPingServer = args[1]; Log.d(LOG_TAG, "setPingServer " + args[1]); }
                 } else if (strip.startsWith("allowFamily")) {
-                    if (args.length > 1 && (args[1] == "inet")) { builder.allowFamily(AF_INET); }
-                    if (args.length > 1 && (args[1] == "inet6")) { builder.allowFamily(AF_INET6); }
+                    if (args.length > 1 && (args[1] == "inet")) { builder.allowFamily(AF_INET); Log.d(LOG_TAG, "allowFamily AF_INET"); }
+                    if (args.length > 1 && (args[1] == "inet6")) { builder.allowFamily(AF_INET6); Log.d(LOG_TAG, "allowFamily AF_INET6"); }
                 } else if (strip.startsWith("allowBypass")) {
                     builder.allowBypass();
+		    Log.d(LOG_TAG, "allowBypass");
                 } else if (strip.startsWith("excludeRoute")) {
                     if (args.length > 1) {
                         Log.d("excludeRoute", "prefix = " + args[1]);
                         String[] route_item = args[1].replaceAll("[^0-9a-fA-f:./]", "").split("/");
-                    /*
-                    if (route_item.length > 1) {
-                      builder.excludeRoute(new android.net.IpPrefix(InetAddress.getByName(ipv6Address), 4));
-                      Log.d(LOG_TAG, "excludeRoute " + route_item[0] + "/" + Integer.parseInt(route_item[1]));
-                      haveRoute = true;
-                    }
-                    */
+                        if (route_item.length > 1) {
+                            // builder.excludeRoute(new android.net.IpPrefix(InetAddress.getByName(ipv6Address), 4));
+                            Log.d(LOG_TAG, "excludeRoute " + route_item[0] + "/" + Integer.parseInt(route_item[1]));
+                            // haveRoute = true;
+                        }
                     }
                 } else if (strip.startsWith("runCmdShell")) {
-                    if (args.length > 1) { NotBeVPN.vpn_run_cmd_shell(strip.replaceFirst("runCmdShell", "")); }
+                    if (args.length > 1) {
+                        NotBeVPN.vpn_run_cmd_shell(strip.replaceFirst("runCmdShell", ""));
+                        Log.d(LOG_TAG, strip);
+                    }
                 } else if (strip.startsWith("setDnsShell")) {
                     String dnsServer = null;
                     if (args.length > 1) { dnsServer = args[1];  }
@@ -480,8 +489,10 @@ public class NotBeService extends VpnService {
                     }
 
                     synchronized(this) {
-                        if (dnsServer != null)
+                        if (dnsServer != null && !routingIpv4) {
+                            Log.d(LOG_TAG, "setDnsShell " + dnsServer);
                             NotBeVPN.vpn_set_dns_shell(dnsServer);
+                        }
                     }
                 } else if (strip.startsWith("addDnsServer")) {
                     if (args.length > 1) { builder.addDnsServer(args[1]); Log.d(LOG_TAG, "addDnsServer " + args[1]); haveNS = true; }
@@ -507,17 +518,27 @@ public class NotBeService extends VpnService {
             e.printStackTrace();
         }
 
-        if (!haveIP) {
+        if (!haveIP || routingIpv4) {
             builder.addAddress("10.2.0.1", 26);
+            Log.d(LOG_TAG, "addAddress 10.2.0.2/26");
             builder.addRoute("10.2.0.0", 26);
+            Log.d(LOG_TAG, "addRoute 10.2.0.0/26");
         }
 
-        if (!haveNS) {
+        if (!haveNS || routingIpv4) {
             builder.addDnsServer("8.8.8.8");
+            Log.d(LOG_TAG, "addDnsServer 8.8.8.8");
+
+            builder.addRoute("0.0.0.0", 1);
+            Log.d(LOG_TAG, "addRoute 0.0.0.0/1");
+
+            builder.addRoute("128.0.0.0", 1);
+            Log.d(LOG_TAG, "addRoute 128.0.0.0/1");
         }
 
         if (!haveSession) {
             builder.setSession("LastVPN: " + (mLinkDomain == null ? mLinkServer : mLinkDomain));
+            Log.d(LOG_TAG, "setSession LastVPN: " + (mLinkDomain == null ? mLinkServer : mLinkDomain));
         }
 
         boolean external = false, haveRoute = false;
@@ -566,16 +587,20 @@ public class NotBeService extends VpnService {
                 String externalNetworks = convertStreamToString(inputStream);
                 for (String network : externalNetworks.split("\n")) {
                     String[] parts = network.split("/");
-                    if (parts.length >= 2 && !parts[0].contains("#"))
+                    if (parts.length >= 2 && !parts[0].contains("#")) {
                         builder.addRoute(parts[0], Integer.parseInt(parts[1]));
+                        Log.d(LOG_TAG, "addRoute " + parts[0] + "/" + Integer.parseInt(parts[1]));
+		    }
                 }
             }
         }
 
+        return builder;
+    }
+
+    private ParcelFileDescriptor establish() {
         Intent intent = new Intent(this, this.getClass());
         intent.putExtra("TEARDOWN", true);
-
-        builder.setConfigureIntent(PendingIntent.getService(this, 0x1001, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
 
         /*
         // boolean isTetheringOK = enableTunTethering();
@@ -633,6 +658,9 @@ public class NotBeService extends VpnService {
 
             synchronized (this) {
                 if (mNeedEstablish) {
+                   Builder builder = setupBuilder();
+		   builder.setConfigureIntent(PendingIntent.getService(this, 0x1001, intent, PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+
                     ParcelFileDescriptor fileDescriptor = builder.establish();
                     // mNeedEstablish = false;
                     return fileDescriptor;

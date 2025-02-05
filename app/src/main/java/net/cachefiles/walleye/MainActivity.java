@@ -27,8 +27,9 @@ import net.cachefiles.walleye.ui.dashboard.DashboardViewModel;
 public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
-	private boolean routingIpv6 = false;
-	private boolean connectionOkay = false;
+    private boolean routingIpv6 = false;
+    private boolean routingIpv4 = false;
+    private boolean connectionOkay = false;
     final static String LOG_TAG = "WalleyeUI";
     static String serverURI = "udp://one.cachefiles.net:8080";
 
@@ -112,10 +113,12 @@ public class MainActivity extends AppCompatActivity {
 
             try {
                 aidl.setIpv6(routingIpv6);
+                aidl.setIpv4(routingIpv4);
             } catch (RemoteException e) {
                 Log.d(LOG_TAG, "aidl.connected: " + e);
             }
 
+	    Log.d(LOG_TAG, "aidl. routingIpv4=" + routingIpv4 + " routingIpv6=" + routingIpv6);
             if (uiState) {
                 intent.putExtra("ESTABLISH", true);
                 intent.removeExtra("TEARDOWN");
@@ -131,6 +134,11 @@ public class MainActivity extends AppCompatActivity {
         model.getIpv6State().observe(this, uiState -> {
             Log.d(LOG_TAG, "Ipv6State: " + uiState);
             routingIpv6 = uiState;
+        });
+
+        model.getIpv4State().observe(this, uiState -> {
+            Log.d(LOG_TAG, "Ipv4State: " + uiState);
+            routingIpv4 = uiState;
         });
 
         if (dnsShell != null) {

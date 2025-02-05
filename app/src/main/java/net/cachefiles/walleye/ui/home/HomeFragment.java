@@ -41,6 +41,7 @@ public class HomeFragment extends Fragment {
 
         final Switch switchView = binding.switch1;
         final CheckBox checkBox1 = binding.checkBox;
+        final CheckBox checkBoxV4 = binding.checkBoxV4;
         final EditText editText1 = binding.editTextText;
         final Button updateButton1 = binding.updateButton;
 
@@ -50,12 +51,22 @@ public class HomeFragment extends Fragment {
         });
 
         homeViewModel.getText().observe(getViewLifecycleOwner(), editText1::setText);
+	homeViewModel.getIpv6State().observe(getViewLifecycleOwner(), checkBox1::setChecked);
+	homeViewModel.getIpv4State().observe(getViewLifecycleOwner(), checkBoxV4::setChecked);
 
         checkBox1.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 Log.d("HomeFragment", "isChecked " + isChecked);
                 homeViewModel.setIpv6State(isChecked);
+            }
+        });
+
+        checkBoxV4.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Log.d("HomeFragment", "isCheckedv4 " + isChecked);
+                homeViewModel.setIpv4State(isChecked);
             }
         });
 

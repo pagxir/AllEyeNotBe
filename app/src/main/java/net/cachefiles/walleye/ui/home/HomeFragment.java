@@ -42,6 +42,8 @@ public class HomeFragment extends Fragment {
         final Switch switchView = binding.switch1;
         final CheckBox checkBox1 = binding.checkBox;
         final CheckBox checkBoxV4 = binding.checkBoxV4;
+        final CheckBox checkBoxCustom = binding.checkBoxCustom;
+
         final EditText editText1 = binding.editTextText;
         final Button updateButton1 = binding.updateButton;
 
@@ -67,6 +69,14 @@ public class HomeFragment extends Fragment {
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 Log.d("HomeFragment", "isCheckedv4 " + isChecked);
                 homeViewModel.setIpv4State(isChecked);
+            }
+        });
+
+        checkBoxCustom.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                Log.d("HomeFragment", "isCheckedCustom " + isChecked);
+                homeViewModel.setCustomState(isChecked);
             }
         });
 

@@ -9,6 +9,7 @@ public class HomeViewModel extends ViewModel {
     private final MutableLiveData<Boolean> mState;
     private final MutableLiveData<Boolean> mIpv6State;
     private final MutableLiveData<Boolean> mIpv4State;
+    private final MutableLiveData<Boolean> mCustomState;
 
     public HomeViewModel() {
         mIpv6State = new MutableLiveData<>();
@@ -19,6 +20,9 @@ public class HomeViewModel extends ViewModel {
 
         mState = new MutableLiveData<>();
         mState.setValue(false);
+
+        mCustomState = new MutableLiveData<>();
+        mCustomState.setValue(false);
 
         mText = new MutableLiveData<>();
         mText.setValue("");
@@ -34,6 +38,10 @@ public class HomeViewModel extends ViewModel {
 
     public LiveData<Boolean> getIpv6State() {
         return mIpv6State;
+    }
+
+    public LiveData<Boolean> getCustomState() {
+        return mCustomState;
     }
 
     public LiveData<Boolean> getIpv4State() {
@@ -54,5 +62,9 @@ public class HomeViewModel extends ViewModel {
 
     public void setIpv4State(boolean state) {
         mIpv4State.setValue(state);
+    }
+
+    public void setCustomState(boolean state) {
+        mCustomState.setValue(state);
     }
 }

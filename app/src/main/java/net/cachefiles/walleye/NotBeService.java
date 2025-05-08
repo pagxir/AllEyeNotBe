@@ -189,7 +189,7 @@ public class NotBeService extends VpnService {
                             }
                         }
 
-                        if (hostAddress != null) {
+                        if (hostAddress != null && !routingIpv4) {
                             String old = System.getProperty("DNS_SHELL");
                             System.setProperty("DNS_SHELL", hostAddress);
                             synchronized(NotBeService.this) {
@@ -492,12 +492,20 @@ public class NotBeService extends VpnService {
                         if (dnsServer != null && !routingIpv4) {
                             Log.d(LOG_TAG, "setDnsShell " + dnsServer);
                             NotBeVPN.vpn_set_dns_shell(dnsServer);
-                        }
+                        } else {
+                            NotBeVPN.vpn_set_dns_shell("none");
+			}
                     }
                 } else if (strip.startsWith("addDnsServer")) {
-                    if (args.length > 1) { builder.addDnsServer(args[1]); Log.d(LOG_TAG, "addDnsServer " + args[1]); haveNS = true; }
+                    if (args.length > 1 &&
+                            !(routingIpv4 && !routingIpv6 && args[1].contains(":"))) {
+                        builder.addDnsServer(args[1]);
+                        Log.d(LOG_TAG, "addDnsServer " + args[1]);
+                        haveNS = true;
+                    }
                 } else if (strip.startsWith("addAddress")) {
-                    if (args.length > 1) {
+                    if (args.length > 1 &&
+                            !(routingIpv4 && !routingIpv6 && args[1].contains(":"))) {
                         String[] ifconfigs = args[1].split("/");
                         builder.addAddress(ifconfigs[0], ifconfigs.length > 1? Integer.parseInt(ifconfigs[1]): 26);
                         Log.d(LOG_TAG, "addAddress " + args[1]);
@@ -560,7 +568,8 @@ public class NotBeService extends VpnService {
                     external = true;
                 } else if (strip.length() > 0) {
                     String[] route_item = strip.replaceAll("[^0-9a-fA-f:./]", "").split("/");
-                    if (route_item.length > 1) {
+                    if (route_item.length > 1 &&
+                            !(routingIpv4 && !routingIpv6 && route_item[1].contains(":"))) {
                         builder.addRoute(route_item[0], Integer.parseInt(route_item[1]));
                         Log.d(LOG_TAG, "addRoute " + route_item[0] + "/" + Integer.parseInt(route_item[1]));
                         haveRoute = true;
@@ -587,13 +596,16 @@ public class NotBeService extends VpnService {
                 String externalNetworks = convertStreamToString(inputStream);
                 for (String network : externalNetworks.split("\n")) {
                     String[] parts = network.split("/");
-                    if (parts.length >= 2 && !parts[0].contains("#")) {
+                    if (parts.length >= 2 && !parts[0].contains("#") &&
+                            !(routingIpv4 && !routingIpv6 && parts[1].contains(":"))) {
                         builder.addRoute(parts[0], Integer.parseInt(parts[1]));
                         Log.d(LOG_TAG, "addRoute " + parts[0] + "/" + Integer.parseInt(parts[1]));
 		    }
                 }
             }
         }
+
+	builder.setMetered(false);
 
         return builder;
     }

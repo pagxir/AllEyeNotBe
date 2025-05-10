@@ -55,7 +55,7 @@ public class NotBeService extends VpnService {
 
         @Override
         public String nameServer() {
-           return System.getProperty("DNS_SHELL");
+            return System.getProperty("DNS_SHELL");
         }
 
         @Override
@@ -66,6 +66,16 @@ public class NotBeService extends VpnService {
         @Override
         public void setIpv4(boolean enabled) {
             routingIpv4 = enabled;
+        }
+
+        @Override
+        public void addRoute(String network, int prefix) {
+
+        }
+
+        @Override
+        public void resetRoute(int nat64) {
+
         }
 
         @Override
@@ -105,7 +115,7 @@ public class NotBeService extends VpnService {
     private final static String LOG_TAG = "NotBeService";
 
     protected static final String INTENT_DATA_STALL_ALARM =
-            "com.android.internal.telephony.data-stall";
+        "com.android.internal.telephony.data-stall";
 
     private BroadcastReceiver mWalleyeMonitor = new BroadcastReceiver() {
         @Override
@@ -138,7 +148,7 @@ public class NotBeService extends VpnService {
         }
     };
 
-	final ConnectivityManager.NetworkCallback mCallback = new ConnectivityManager.NetworkCallback() {
+    final ConnectivityManager.NetworkCallback mCallback = new ConnectivityManager.NetworkCallback() {
         Map<String, Network> networkMap = new HashMap<>();
 
         @Override
@@ -537,11 +547,10 @@ public class NotBeService extends VpnService {
             builder.addDnsServer("8.8.8.8");
             Log.d(LOG_TAG, "addDnsServer 8.8.8.8");
 
-            builder.addRoute("0.0.0.0", 1);
-            Log.d(LOG_TAG, "addRoute 0.0.0.0/1");
-
-            builder.addRoute("128.0.0.0", 1);
-            Log.d(LOG_TAG, "addRoute 128.0.0.0/1");
+            for (String prefix: Constants.ipv4Routes) {
+                Constants.NetPrefix netPrefix = Constants.parseRoute(prefix);
+                builder.addRoute(netPrefix.network, netPrefix.prefixLength);
+            }
         }
 
         if (!haveSession) {

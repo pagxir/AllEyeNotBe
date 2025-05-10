@@ -14,4 +14,6 @@ interface INotBeAidlInterface {
     boolean connected();
     void setIpv6(boolean enable);
     void setIpv4(boolean enable);
+    void resetRoute(int mode);
+    void addRoute(String network, int prefix);
 }

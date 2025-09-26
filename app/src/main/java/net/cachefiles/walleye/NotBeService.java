@@ -408,7 +408,7 @@ public class NotBeService extends VpnService {
 
 
     Builder setupBuilder() {
-        Builder builder = new Builder();
+        Builder builder = new Builder().setBlocking(false);
         boolean haveNS = false, haveIP = false, haveSession = true;
 
         try {
